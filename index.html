@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Daily Habit Tracker</title>
+
+  <!-- Load Supabase JS v2 directly from the jsDelivr CDN (no build step or framework needed) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --surface: #ffffff;
+      --surface-muted: #f1f5f9;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #16a34a;
+      --success-bg: #dcfce7;
+      --success-text: #166534;
+      --danger: #dc2626;
+      --danger-bg: #fef2f2;
+      --danger-border: #fecaca;
+      --danger-text: #991b1b;
+      --info-bg: #eff6ff;
+      --info-border: #bfdbfe;
+      --info-text: #1e40af;
+      --radius: 12px;
+      --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px 16px 48px;
+    }
+
+    .container {
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 24px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    h1 {
+      margin: 0 0 4px;
+      font-size: 1.6rem;
+      letter-spacing: -0.02em;
+    }
+
+    h2 {
+      margin: 0 0 14px;
+      font-size: 1.15rem;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.95rem;
+    }
+
+    /* Alert / Feedback Banners */
+    .alert {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      margin-bottom: 16px;
+      font-size: 0.92rem;
+      border: 1px solid transparent;
+    }
+
+    .alert-error {
+      background: var(--danger-bg);
+      border-color: var(--danger-border);
+      color: var(--danger-text);
+    }
+
+    .alert-info {
+      background: var(--info-bg);
+      border-color: var(--info-border);
+      color: var(--info-text);
+    }
+
+    .alert-close {
+      background: transparent;
+      border: none;
+      color: inherit;
+      font-size: 1.1rem;
+      line-height: 1;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .alert-close:hover {
+      background: rgba(0, 0, 0, 0.06);
+    }
+
+    /* Forms & Inputs */
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    input[type="email"],
+    input[type="password"],
+    input[type="text"] {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 0.98rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      color: var(--text);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    input:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 0.93rem;
+      font-weight: 600;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      padding: 10px 16px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: var(--surface-muted);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #e2e8f0;
+    }
+
+    .btn-danger-ghost {
+      background: transparent;
+      color: var(--text-muted);
+      padding: 6px 10px;
+      font-size: 0.85rem;
+    }
+
+    .btn-danger-ghost:hover:not(:disabled) {
+      background: var(--danger-bg);
+      color: var(--danger);
+    }
+
+    .auth-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    .auth-actions button {
+      flex: 1;
+      min-width: 130px;
+    }
+
+    /* App Header */
+    .app-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .user-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .user-email {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      background: var(--surface-muted);
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Add Habit Row */
+    .add-habit-form {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      margin-bottom: 6px;
+    }
+
+    .add-habit-input-wrap {
+      flex: 1;
+    }
+
+    .char-counter {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      text-align: right;
+      margin-top: 4px;
+    }
+
+    .divider {
+      border: 0;
+      border-top: 1px solid var(--border);
+      margin: 20px 0;
+    }
+
+    /* Today Checklist */
+    .checklist-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+
+    .today-pill {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--surface-muted);
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .habit-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .habit-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .habit-item.is-done {
+      border-color: #bbf7d0;
+      background: #f0fdf4;
+    }
+
+    .habit-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .tick-btn {
+      flex-shrink: 0;
+      min-width: 96px;
+      padding: 8px 12px;
+      font-size: 0.86rem;
+      border: 1px solid var(--border);
+      background: var(--surface-muted);
+      color: var(--text);
+    }
+
+    .tick-btn:hover:not(:disabled) {
+      background: #e2e8f0;
+    }
+
+    .tick-btn.ticked {
+      background: var(--success);
+      border-color: var(--success);
+      color: #fff;
+    }
+
+    .tick-btn.ticked:hover:not(:disabled) {
+      background: #15803d;
+    }
+
+    .habit-name {
+      font-weight: 600;
+      word-break: break-word;
+    }
+
+    .habit-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .streak-badge {
+      font-size: 0.84rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-muted);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .streak-badge.active {
+      background: var(--success-bg);
+      color: var(--success-text);
+    }
+
+    /* Empty & Loading States */
+    .empty-state {
+      text-align: center;
+      padding: 32px 16px;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+      color: var(--text-muted);
+      background: #fafafa;
+    }
+
+    .empty-state strong {
+      display: block;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    @media (max-width: 540px) {
+      .habit-item {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .habit-right {
+        justify-content: space-between;
+      }
+
+      .add-habit-form {
+        flex-direction: column;
+      }
+
+      .add-habit-form button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <!-- Global Error / Info Banner (shown for failed requests or auth notices) -->
+    <div id="alert-box" class="alert alert-error hidden" role="alert">
+      <span id="alert-message"></span>
+      <button id="alert-close-btn" class="alert-close" type="button" aria-label="Dismiss message">×</button>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- SCREEN 1: AUTHENTICATION (Sign Up / Log In)                         -->
+    <!-- =================================================================== -->
+    <section id="auth-section" class="card">
+      <h1>Daily Habit Tracker</h1>
+      <p class="subtitle" style="margin-bottom: 20px;">
+        Sign in or create an account to track your daily habits and streaks.
+      </p>
+
+      <form id="auth-form">
+        <div class="form-group">
+          <label for="auth-email">Email</label>
+          <input id="auth-email" type="email" autocomplete="email" required placeholder="you@example.com" />
+        </div>
+
+        <div class="form-group">
+          <label for="auth-password">Password</label>
+          <input id="auth-password" type="password" autocomplete="current-password" required minlength="6" placeholder="At least 6 characters" />
+        </div>
+
+        <div class="auth-actions">
+          <button id="login-btn" class="btn-primary" type="submit">Log In</button>
+          <button id="signup-btn" class="btn-secondary" type="button">Sign Up</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SCREEN 2: MAIN HABIT TRACKER DASHBOARD                              -->
+    <!-- =================================================================== -->
+    <section id="app-section" class="card hidden">
+      <header class="app-header">
+        <div>
+          <h1>Daily Habit Tracker</h1>
+          <p id="today-subtitle" class="subtitle"></p>
+        </div>
+        <div class="user-bar">
+          <span id="user-email-label" class="user-email"></span>
+          <button id="logout-btn" class="btn-secondary" type="button">Log Out</button>
+        </div>
+      </header>
+
+      <!-- Add New Habit Form -->
+      <form id="add-habit-form" class="add-habit-form">
+        <div class="add-habit-input-wrap">
+          <label for="habit-name-input" class="hidden">New habit name</label>
+          <input
+            id="habit-name-input"
+            type="text"
+            maxlength="100"
+            placeholder="Add a habit (e.g., Read 20 pages, Walk 30 mins)"
+            required
+          />
+          <div id="char-counter" class="char-counter">0 / 100</div>
+        </div>
+        <button id="add-habit-btn" class="btn-primary" type="submit">Add Habit</button>
+      </form>
+
+      <hr class="divider" />
+
+      <!-- Today's Checklist -->
+      <div class="checklist-header">
+        <h2>Today</h2>
+        <span id="today-date-pill" class="today-pill"></span>
+      </div>
+
+      <div id="loading-state" class="empty-state hidden">
+        Loading your habits...
+      </div>
+
+      <div id="empty-state" class="empty-state hidden">
+        <strong>No habits yet</strong>
+        Add your first habit above, then tick it off each day to build a streak.
+      </div>
+
+      <ul id="habit-list" class="habit-list"></ul>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. SUPABASE CONFIGURATION
+    //    Paste your Project URL and "anon" public key from:
+    //    Supabase Dashboard -> Project Settings -> API
+    //
+    //    SECURITY RULE: Use ONLY the public "anon" key in frontend code.
+    //    NEVER paste your "service_role" key here—it bypasses Row Level Security!
+    // =========================================================================
+    const SUPABASE_URL = 'https://YOUR-PROJECT-ID.supabase.co';
+    const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+
+    // Create the Supabase client (guarded in case the placeholder URL hasn't been replaced yet).
+    let supabaseClient = null;
+    const isConfigured =
+      SUPABASE_URL.startsWith('https://') &&
+      !SUPABASE_URL.includes('YOUR-PROJECT-ID') &&
+      !SUPABASE_ANON_KEY.includes('YOUR_SUPABASE_ANON_KEY') &&
+      SUPABASE_ANON_KEY.trim().length > 20;
+
+    if (isConfigured && window.supabase) {
+      supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    }
+
+    // =========================================================================
+    // 2. APPLICATION STATE (in memory)
+    // =========================================================================
+    let currentUser = null;
+    let habits = [];                  // Array of { id, name, created_at }
+    let checkinsByHabit = new Map();  // Map<habitId, Set<'YYYY-MM-DD'>>
+    let isLoadingData = false;
+
+    // =========================================================================
+    // 3. LOCAL DATE HELPERS (Avoiding the UTC off-by-one bug)
+    // =========================================================================
+    // Converts a Date object to "YYYY-MM-DD" using the user's LOCAL timezone.
+    //
+    // Why NOT use `date.toISOString().slice(0, 10)`?
+    // `toISOString()` always converts to UTC first. In India (IST, UTC+05:30),
+    // between 12:00 AM and 5:29 AM local time, UTC is still on *yesterday's*
+    // calendar date—so `toISOString()` would return yesterday instead of today!
+    // Reading getFullYear(), getMonth(), and getDate() always uses local time.
+    function formatLocalDate(date) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    // Returns today's local date string ("YYYY-MM-DD").
+    function getTodayLocalDateString() {
+      return formatLocalDate(new Date());
+    }
+
+    // =========================================================================
+    // 4. STREAK LOGIC (Calculated in JavaScript, never stored in the database)
+    // =========================================================================
+    // Counts consecutive days with a check-in, stepping backward from today.
+    // If today isn't ticked yet, it checks yesterday so an active streak from
+    // previous days is still shown until the end of today.
+    // Missing a full day resets the streak to 0.
+    function calculateStreak(checkinDaysSet, referenceDate = new Date()) {
+      if (!checkinDaysSet || checkinDaysSet.size === 0) {
+        return 0;
+      }
+
+      const year = referenceDate.getFullYear();
+      const month = referenceDate.getMonth();
+      const dayOfMonth = referenceDate.getDate();
+
+      // We pass hour=12 (local noon) when stepping backward by days so any
+      // Daylight Saving Time shifts around midnight never skip or repeat a day.
+      const todayStr = formatLocalDate(new Date(year, month, dayOfMonth, 12, 0, 0));
+      const yesterdayStr = formatLocalDate(new Date(year, month, dayOfMonth - 1, 12, 0, 0));
+
+      let dayOffset;
+      if (checkinDaysSet.has(todayStr)) {
+        dayOffset = 0; // Start counting backward from today
+      } else if (checkinDaysSet.has(yesterdayStr)) {
+        dayOffset = 1; // Today isn't ticked yet; start from yesterday
+      } else {
+        return 0;      // Missed yesterday (and today isn't ticked) -> streak is 0
+      }
+
+      let streak = 0;
+      while (true) {
+        const checkDate = new Date(year, month, dayOfMonth - dayOffset, 12, 0, 0);
+        const checkStr = formatLocalDate(checkDate);
+        if (!checkinDaysSet.has(checkStr)) {
+          break;
+        }
+        streak += 1;
+        dayOffset += 1;
+      }
+
+      return streak;
+    }
+
+    // =========================================================================
+    // 5. DOM ELEMENT REFERENCES
+    // =========================================================================
+    const alertBox = document.getElementById('alert-box');
+    const alertMessage = document.getElementById('alert-message');
+    const alertCloseBtn = document.getElementById('alert-close-btn');
+
+    const authSection = document.getElementById('auth-section');
+    const authForm = document.getElementById('auth-form');
+    const authEmailInput = document.getElementById('auth-email');
+    const authPasswordInput = document.getElementById('auth-password');
+    const loginBtn = document.getElementById('login-btn');
+    const signupBtn = document.getElementById('signup-btn');
+
+    const appSection = document.getElementById('app-section');
+    const todaySubtitle = document.getElementById('today-subtitle');
+    const todayDatePill = document.getElementById('today-date-pill');
+    const userEmailLabel = document.getElementById('user-email-label');
+    const logoutBtn = document.getElementById('logout-btn');
+
+    const addHabitForm = document.getElementById('add-habit-form');
+    const habitNameInput = document.getElementById('habit-name-input');
+    const charCounter = document.getElementById('char-counter');
+    const addHabitBtn = document.getElementById('add-habit-btn');
+
+    const loadingState = document.getElementById('loading-state');
+    const emptyState = document.getElementById('empty-state');
+    const habitList = document.getElementById('habit-list');
+
+    // =========================================================================
+    // 6. SCREEN RENDERING HELPERS (Always use textContent, NEVER innerHTML)
+    // =========================================================================
+    function showAlert(message, type = 'error') {
+      alertMessage.textContent = message;
+      alertBox.className = `alert ${type === 'info' ? 'alert-info' : 'alert-error'}`;
+      alertBox.classList.remove('hidden');
+    }
+
+    function hideAlert() {
+      alertBox.classList.add('hidden');
+      alertMessage.textContent = '';
+    }
+
+    // Renders either the Auth screen or the Main Dashboard depending on currentUser.
+    function renderScreen() {
+      if (!currentUser) {
+        authSection.classList.remove('hidden');
+        appSection.classList.add('hidden');
+        return;
+      }
+
+      authSection.classList.add('hidden');
+      appSection.classList.remove('hidden');
+
+      // Show logged-in user email safely using textContent
+      userEmailLabel.textContent = currentUser.email || 'Signed in';
+
+      // Show today's local date in the header
+      const now = new Date();
+      const todayStr = formatLocalDate(now);
+      todayDatePill.textContent = todayStr;
+      todaySubtitle.textContent = now.toLocaleDateString(undefined, {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+      });
+
+      renderHabitList(todayStr);
+    }
+
+    // Builds the habit checklist DOM nodes from the in-memory `habits` and `checkinsByHabit`.
+    function renderHabitList(todayStr) {
+      // Clear previous list safely
+      habitList.replaceChildren();
+
+      if (isLoadingData) {
+        loadingState.classList.remove('hidden');
+        emptyState.classList.add('hidden');
+        return;
+      }
+
+      loadingState.classList.add('hidden');
+
+      if (habits.length === 0) {
+        emptyState.classList.remove('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      for (const habit of habits) {
+        const checkinDays = checkinsByHabit.get(habit.id) || new Set();
+        const isTickedToday = checkinDays.has(todayStr);
+        const streak = calculateStreak(checkinDays);
+
+        // List item wrapper
+        const li = document.createElement('li');
+        li.className = isTickedToday ? 'habit-item is-done' : 'habit-item';
+
+        // Left side: Tick/Untick button + Habit name
+        const leftDiv = document.createElement('div');
+        leftDiv.className = 'habit-left';
+
+        const tickBtn = document.createElement('button');
+        tickBtn.type = 'button';
+        tickBtn.className = isTickedToday ? 'tick-btn ticked' : 'tick-btn';
+        tickBtn.setAttribute('aria-pressed', String(isTickedToday));
+        tickBtn.textContent = isTickedToday ? '✓ Ticked' : 'Tick today';
+        tickBtn.addEventListener('click', () => handleToggleToday(habit.id, isTickedToday, tickBtn));
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'habit-name';
+        nameSpan.textContent = habit.name; // Safe: textContent prevents HTML/XSS injection
+
+        leftDiv.appendChild(tickBtn);
+        leftDiv.appendChild(nameSpan);
+
+        // Right side: Streak badge + Delete button
+        const rightDiv = document.createElement('div');
+        rightDiv.className = 'habit-right';
+
+        const streakBadge = document.createElement('span');
+        streakBadge.className = streak > 0 ? 'streak-badge active' : 'streak-badge';
+        streakBadge.textContent = `${streak} ${streak === 1 ? 'day' : 'days'} streak`;
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.type = 'button';
+        deleteBtn.className = 'btn-danger-ghost';
+        deleteBtn.textContent = 'Delete';
+        deleteBtn.setAttribute('aria-label', `Delete ${habit.name}`);
+        deleteBtn.addEventListener('click', () => handleDeleteHabit(habit.id, deleteBtn));
+
+        rightDiv.appendChild(streakBadge);
+        rightDiv.appendChild(deleteBtn);
+
+        li.appendChild(leftDiv);
+        li.appendChild(rightDiv);
+        habitList.appendChild(li);
+      }
+    }
+
+    // =========================================================================
+    // 7. SUPABASE CALLS (Auth + Database CRUD)
+    // =========================================================================
+    function ensureConfigured() {
+      if (!supabaseClient) {
+        showAlert(
+          'Supabase is not configured yet. Open index.html and replace SUPABASE_URL and SUPABASE_ANON_KEY at the top of the <script>.'
+        );
+        return false;
+      }
+      return true;
+    }
+
+    function setAuthButtonsDisabled(disabled) {
+      loginBtn.disabled = disabled;
+      signupBtn.disabled = disabled;
+    }
+
+    // SUPABASE AUTH: Log in with email & password
+    async function handleLogin(event) {
+      event.preventDefault();
+      hideAlert();
+      if (!ensureConfigured()) return;
+
+      const email = authEmailInput.value.trim();
+      const password = authPasswordInput.value;
+
+      setAuthButtonsDisabled(true);
+      try {
+        const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) {
+          showAlert(`Log in failed: ${error.message}`);
+          return;
+        }
+        currentUser = data.user;
+        authForm.reset();
+        await fetchHabitsAndCheckins();
+      } catch (err) {
+        showAlert(`Unexpected error while logging in: ${err.message}`);
+      } finally {
+        setAuthButtonsDisabled(false);
+      }
+    }
+
+    // SUPABASE AUTH: Sign up with email & password
+    async function handleSignUp() {
+      hideAlert();
+      if (!ensureConfigured()) return;
+
+      if (!authForm.reportValidity()) {
+        return;
+      }
+
+      const email = authEmailInput.value.trim();
+      const password = authPasswordInput.value;
+
+      setAuthButtonsDisabled(true);
+      try {
+        const { data, error } = await supabaseClient.auth.signUp({ email, password });
+        if (error) {
+          showAlert(`Sign up failed: ${error.message}`);
+          return;
+        }
+
+        // If "Confirm email" is enabled in Supabase Auth settings, session will be null
+        // until the user clicks the confirmation link in their email.
+        if (data.user && !data.session) {
+          showAlert(
+            'Account created! Check your email inbox to confirm your address, then log in.',
+            'info'
+          );
+          return;
+        }
+
+        currentUser = data.user;
+        authForm.reset();
+        await fetchHabitsAndCheckins();
+      } catch (err) {
+        showAlert(`Unexpected error while signing up: ${err.message}`);
+      } finally {
+        setAuthButtonsDisabled(false);
+      }
+    }
+
+    // SUPABASE AUTH: Log out
+    async function handleLogout() {
+      hideAlert();
+      if (!ensureConfigured()) return;
+
+      logoutBtn.disabled = true;
+      try {
+        const { error } = await supabaseClient.auth.signOut();
+        if (error) {
+          showAlert(`Log out failed: ${error.message}`);
+          return;
+        }
+        currentUser = null;
+        habits = [];
+        checkinsByHabit = new Map();
+        renderScreen();
+      } catch (err) {
+        showAlert(`Unexpected error while logging out: ${err.message}`);
+      } finally {
+        logoutBtn.disabled = false;
+      }
+    }
+
+    // SUPABASE DB READ: Fetch all habits and check-ins visible to the signed-in user.
+    // Row Level Security ensures Postgres only returns rows where user_id = auth.uid().
+    async function fetchHabitsAndCheckins() {
+      if (!currentUser) return;
+
+      isLoadingData = true;
+      renderScreen();
+
+      try {
+        const [habitsRes, checkinsRes] = await Promise.all([
+          supabaseClient
+            .from('habits')
+            .select('id, name, created_at')
+            .order('created_at', { ascending: true }),
+          supabaseClient
+            .from('habit_checkins')
+            .select('habit_id, day')
+            .order('day', { ascending: false })
+        ]);
+
+        if (habitsRes.error) {
+          showAlert(`Could not load habits: ${habitsRes.error.message}`);
+          habits = [];
+          checkinsByHabit = new Map();
+          return;
+        }
+
+        if (checkinsRes.error) {
+          showAlert(`Could not load check-ins: ${checkinsRes.error.message}`);
+          habits = habitsRes.data || [];
+          checkinsByHabit = new Map();
+          return;
+        }
+
+        habits = habitsRes.data || [];
+
+        // Group check-in date strings ("YYYY-MM-DD") into a Set per habit_id
+        const map = new Map();
+        for (const row of checkinsRes.data || []) {
+          if (!map.has(row.habit_id)) {
+            map.set(row.habit_id, new Set());
+          }
+          map.get(row.habit_id).add(row.day);
+        }
+        checkinsByHabit = map;
+      } catch (err) {
+        showAlert(`Network error while loading data: ${err.message}`);
+      } finally {
+        isLoadingData = false;
+        renderScreen();
+      }
+    }
+
+    // SUPABASE DB INSERT: Add a new habit (max 100 chars)
+    async function handleAddHabit(event) {
+      event.preventDefault();
+      hideAlert();
+      if (!ensureConfigured() || !currentUser) return;
+
+      const trimmedName = habitNameInput.value.trim();
+      if (trimmedName.length === 0) {
+        showAlert('Please enter a habit name.');
+        return;
+      }
+      if (trimmedName.length > 100) {
+        showAlert('Habit name must be 100 characters or fewer.');
+        return;
+      }
+
+      addHabitBtn.disabled = true;
+      try {
+        // Note: user_id defaults to auth.uid() in Postgres, so we don't have to send it.
+        const { data, error } = await supabaseClient
+          .from('habits')
+          .insert({ name: trimmedName })
+          .select('id, name, created_at')
+          .single();
+
+        if (error) {
+          showAlert(`Could not add habit: ${error.message}`);
+          return;
+        }
+
+        habits.push(data);
+        checkinsByHabit.set(data.id, new Set());
+        habitNameInput.value = '';
+        charCounter.textContent = '0 / 100';
+        renderScreen();
+      } catch (err) {
+        showAlert(`Unexpected error while adding habit: ${err.message}`);
+      } finally {
+        addHabitBtn.disabled = false;
+      }
+    }
+
+    // SUPABASE DB DELETE: Delete a habit (habit_checkins cascade automatically in Postgres)
+    async function handleDeleteHabit(habitId, buttonEl) {
+      hideAlert();
+      if (!ensureConfigured() || !currentUser) return;
+
+      buttonEl.disabled = true;
+      try {
+        const { error } = await supabaseClient
+          .from('habits')
+          .delete()
+          .eq('id', habitId);
+
+        if (error) {
+          showAlert(`Could not delete habit: ${error.message}`);
+          buttonEl.disabled = false;
+          return;
+        }
+
+        habits = habits.filter((h) => h.id !== habitId);
+        checkinsByHabit.delete(habitId);
+        renderScreen();
+      } catch (err) {
+        showAlert(`Unexpected error while deleting habit: ${err.message}`);
+        buttonEl.disabled = false;
+      }
+    }
+
+    // SUPABASE DB INSERT / DELETE: Tick or untick today's local date for a habit
+    async function handleToggleToday(habitId, currentlyTicked, buttonEl) {
+      hideAlert();
+      if (!ensureConfigured() || !currentUser) return;
+
+      const todayStr = getTodayLocalDateString();
+      buttonEl.disabled = true;
+
+      try {
+        if (currentlyTicked) {
+          // Untick today: delete the row for (habit_id, today)
+          const { error } = await supabaseClient
+            .from('habit_checkins')
+            .delete()
+            .eq('habit_id', habitId)
+            .eq('day', todayStr);
+
+          if (error) {
+            showAlert(`Could not untick habit: ${error.message}`);
+            buttonEl.disabled = false;
+            return;
+          }
+
+          const set = checkinsByHabit.get(habitId);
+          if (set) {
+            set.delete(todayStr);
+          }
+        } else {
+          // Tick today: insert a check-in row for (habit_id, today)
+          const { error } = await supabaseClient
+            .from('habit_checkins')
+            .insert({ habit_id: habitId, day: todayStr });
+
+          if (error) {
+            showAlert(`Could not tick habit: ${error.message}`);
+            buttonEl.disabled = false;
+            return;
+          }
+
+          if (!checkinsByHabit.has(habitId)) {
+            checkinsByHabit.set(habitId, new Set());
+          }
+          checkinsByHabit.get(habitId).add(todayStr);
+        }
+
+        // Re-render so the button state and streak update immediately
+        renderScreen();
+      } catch (err) {
+        showAlert(`Unexpected error while updating check-in: ${err.message}`);
+        buttonEl.disabled = false;
+      }
+    }
+
+    // =========================================================================
+    // 8. EVENT LISTENERS & INITIALIZATION
+    // =========================================================================
+    alertCloseBtn.addEventListener('click', hideAlert);
+    authForm.addEventListener('submit', handleLogin);
+    signupBtn.addEventListener('click', handleSignUp);
+    logoutBtn.addEventListener('click', handleLogout);
+    addHabitForm.addEventListener('submit', handleAddHabit);
+
+    habitNameInput.addEventListener('input', () => {
+      charCounter.textContent = `${habitNameInput.value.length} / 100`;
+    });
+
+    // Restore an existing Supabase session on page load
+    async function initApp() {
+      if (!ensureConfigured()) {
+        renderScreen();
+        return;
+      }
+
+      try {
+        const { data, error } = await supabaseClient.auth.getSession();
+        if (error) {
+          showAlert(`Could not check login session: ${error.message}`);
+          renderScreen();
+          return;
+        }
+
+        currentUser = data.session ? data.session.user : null;
+        if (currentUser) {
+          await fetchHabitsAndCheckins();
+        } else {
+          renderScreen();
+        }
+      } catch (err) {
+        showAlert(`Failed to connect to Supabase: ${err.message}`);
+        renderScreen();
+      }
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
